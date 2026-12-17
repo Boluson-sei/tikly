@@ -1,52 +1,68 @@
 @import "tailwindcss";
 
-/* Design tokens from the Google Stitch export (stitch_tikly_real_time_clip_marketplace) */
+/* Tikly design tokens: layout from the Google Stitch export, palette v2 (violet → pink brand, mint for money) */
 @theme {
-  --color-surface: #0b0b10;
-  --color-on-surface: #f3eff7;
-  --color-surface-container-low: #101016;
-  --color-surface-container: #15151d;
-  --color-surface-container-high: #1d1d28;
-  --color-on-surface-variant: #acaab1;
-  --color-outline: #78767d;
-  --color-outline-variant: #26262f;
-  --color-primary: #c6ff3d;
-  --color-on-primary: #141f00;
-  --color-primary-container: #263500;
-  --color-on-primary-container: #d7ff81;
-  --color-secondary: #7c5cff;
-  --color-secondary-container: #31009a;
-  --color-on-secondary-container: #e6deff;
+  --color-surface: #07070d;
+  --color-on-surface: #f4f2ff;
+  --color-surface-container-low: #0d0d16;
+  --color-surface-container: #12121d;
+  --color-surface-container-high: #1a1a28;
+  --color-surface-bright: #232336;
+  --color-on-surface-variant: #a3a0bd;
+  --color-outline: #5b5876;
+  --color-outline-variant: #24243a;
+
+  --color-primary: #8b5cf6; /* violet */
+  --color-primary-strong: #7c3aed;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #241a45;
+  --color-on-primary-container: #d8ccff;
+  --color-accent: #ff4fd8; /* pink */
+  --color-accent-container: #3a1236;
+  --color-money: #34f5a4; /* mint: every amount of money */
+  --color-money-container: #0b2e22;
+  --color-on-money-container: #8ff5cb;
+
   --color-success: #22c55e;
-  --color-success-container: #0e2918;
-  --color-on-success-container: #86efac;
-  --color-warning: #f59e0b;
-  --color-warning-container: #2c1f06;
-  --color-on-warning-container: #fcd34d;
-  --color-error: #ff5449;
-  --color-error-container: #3b0d0c;
-  --color-on-error-container: #ffdad6;
+  --color-success-container: #0b2e22;
+  --color-on-success-container: #8ff5cb;
+  --color-warning: #fbbf24;
+  --color-warning-container: #2e2208;
+  --color-on-warning-container: #fde68a;
+  --color-error: #ff5c7a;
+  --color-error-container: #3a0f1a;
+  --color-on-error-container: #ffd0da;
 
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 
   --font-display: var(--font-space-grotesk), sans-serif;
   --font-body: var(--font-inter), sans-serif;
   --font-mono: var(--font-jetbrains), monospace;
 
   --animate-row-in: row-in 0.45s cubic-bezier(0.2, 0, 0, 1);
+  --animate-float: float 6s ease-in-out infinite;
 
   @keyframes row-in {
     from {
       opacity: 0;
       transform: translateY(-8px);
-      background-color: #263500;
+      background-color: #0b2e22;
     }
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
     }
   }
 }
@@ -56,7 +72,11 @@ html {
 }
 
 body {
-  background: var(--color-surface);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgba(255, 79, 216, 0.1), transparent 60%),
+    var(--color-surface);
+  background-attachment: fixed;
   color: var(--color-on-surface);
   font-family: var(--font-body);
 }
@@ -65,14 +85,35 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.gradient-text {
+  background: linear-gradient(90deg, #a78bfa, #ff4fd8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.gradient-bg {
+  background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 55%, #ff4fd8 100%);
+}
+
 .card {
-  background: var(--color-surface-container);
+  background: color-mix(in srgb, var(--color-surface-container) 88%, transparent);
   border: 1px solid var(--color-outline-variant);
   border-radius: var(--radius-lg);
+  backdrop-filter: blur(6px);
+}
+.card-hover {
+  transition:
+    border-color 150ms ease-out,
+    transform 150ms ease-out;
+}
+.card-hover:hover {
+  border-color: #3d3a5c;
+  transform: translateY(-2px);
 }
 
 .btn-primary,
-.btn-secondary {
+.btn-secondary,
+.btn-ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -82,21 +123,19 @@ body {
   padding: 10px 18px;
   border-radius: var(--radius-md);
   transition:
-    background 120ms ease-out,
-    border-color 120ms ease-out;
+    filter 120ms ease-out,
+    border-color 120ms ease-out,
+    background 120ms ease-out;
   white-space: nowrap;
+  cursor: pointer;
 }
 .btn-primary {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 60%, #ff4fd8 100%);
+  color: #fff;
+  box-shadow: 0 6px 24px -8px rgba(217, 70, 239, 0.55);
 }
 .btn-primary:hover {
-  background: var(--color-on-primary-container);
-}
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  filter: brightness(1.08);
 }
 .btn-secondary {
   background: var(--color-surface-container-high);
@@ -105,6 +144,18 @@ body {
 }
 .btn-secondary:hover {
   border-color: var(--color-outline);
+}
+.btn-ghost {
+  color: var(--color-on-surface-variant);
+}
+.btn-ghost:hover {
+  color: var(--color-on-surface);
+  background: var(--color-surface-container-high);
+}
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .field {
@@ -119,6 +170,7 @@ body {
 }
 .field:focus {
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
 }
 .label {
   display: block;
@@ -127,6 +179,18 @@ body {
   letter-spacing: 0.2px;
   color: var(--color-on-surface-variant);
   margin-bottom: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-container-high);
+  color: var(--color-on-surface-variant);
 }
 
 :focus-visible {

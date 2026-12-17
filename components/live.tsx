@@ -1,32 +1,37 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { State } from "@/lib/state";
+import type { Clip, Payout, User } from "@/lib/types";
 
-const Ctx = createContext<{ state: State | null; error: string | null; refresh: () => void }>({
-  state: null,
-  error: null,
-  refresh: () => {},
-});
+export type Me = {
+  user: User | null;
+  clips?: Clip[];
+  payouts?: Payout[];
+  totals?: { totalUsd: number; totalCkb: number; todayUsd: number; payouts: number; payoutsToday: number; walletUsd: number; walletCkb: number };
+  ckbUsd?: number;
+  tiklyWalletNode?: string | null;
+};
 
-// Polls /api/state so balances, view counts and the payout feed update live.
-export function LiveProvider({ children, intervalMs = 2000 }: { children: ReactNode; intervalMs?: number }) {
+type Ctx = { state: State | null; me: Me | null; refresh: () => void };
+const LiveCtx = createContext<Ctx>({ state: null, me: null, refresh: () => {} });
+
+// Polls the public state and (when signed in) the user's own data, so balances and feeds update live.
+export function LiveProvider({ children, intervalMs = 2500 }: { children: ReactNode; intervalMs?: number }) {
   const [state, setState] = useState<State | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [n, setN] = useState(0);
+  const refresh = useCallback(() => setN((x) => x + 1), []);
   useEffect(() => {
     let alive = true;
     const load = async () => {
-      try {
-        const r = await fetch("/api/state", { cache: "no-store" });
-        const s = await r.json();
-        if (alive) {
-          setState(s);
-          setError(null);
-        }
-      } catch (e) {
-        if (alive) setError(String(e));
-      }
+      const [s, m] = await Promise.all([
+        fetch("/api/state", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      if (!alive) return;
+      if (s) setState(s);
+      if (m) setMe(m);
     };
     load();
     const t = setInterval(load, intervalMs);
@@ -35,7 +40,7 @@ export function LiveProvider({ children, intervalMs = 2000 }: { children: ReactN
       clearInterval(t);
     };
   }, [intervalMs, n]);
-  return <Ctx.Provider value={{ state, error, refresh: () => setN((x) => x + 1) }}>{children}</Ctx.Provider>;
+  return <LiveCtx.Provider value={{ state, me, refresh }}>{children}</LiveCtx.Provider>;
 }
 
-export const useLive = () => useContext(Ctx);
+export const useLive = () => useContext(LiveCtx);

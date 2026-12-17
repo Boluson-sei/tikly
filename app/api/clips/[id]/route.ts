@@ -1,38 +1,29 @@
-import { updateDb, isReplay } from "@/lib/db";
-import type { ClipStatus } from "@/lib/types";
+import { currentUser, unauthorized } from "@/lib/auth";
+import { getCampaign, getClip, setClipStatus, setClipViews } from "@/lib/db";
 
-// Reviewer actions from the brand dashboard:
-//  { views: number }  -> record platform-reported views (TikTok / Instagram / X) and set the clip live
-//  { status: "paused" | "live" } -> pause (e.g. suspicious views) or resume payouts
+// Campaign-owner (reviewer) actions:
+//  { views }  -> record platform-reported views (TikTok / Instagram / X). The first reading is the baseline.
+//  { status: "paused" | "live", note } -> pause a clip (e.g. suspicious views) or resume payouts
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  if (isReplay()) return Response.json({ error: "This hosted demo is read-only." }, { status: 403 });
+  const user = await currentUser();
+  if (!user) return unauthorized();
   const { id } = await ctx.params;
+  const clip = await getClip(id);
+  if (!clip) return Response.json({ error: "Clip not found" }, { status: 404 });
+  const campaign = await getCampaign(clip.campaignId);
+  if (!campaign || campaign.ownerId !== user.id) return Response.json({ error: "Only the campaign owner can review clips." }, { status: 403 });
   const b = await req.json();
-  try {
-    const clip = await updateDb((db) => {
-      const c = db.clips.find((x) => x.id === id);
-      if (!c) throw new Error("Clip not found");
-      if (b.views !== undefined) {
-        const v = Math.floor(Number(b.views));
-        if (!(v >= c.lastViews)) throw new Error(`Views can only go up (currently ${c.lastViews}).`);
-        if (c.viewSource === "reviewer" && c.lastViews === 0 && c.viewHistory.length <= 1) {
-          // first reviewer reading becomes the baseline: views before joining aren't paid
-          c.baselineViews = b.baseline ? v : 0;
-        }
-        c.lastViews = v;
-        c.viewHistory.push({ t: Date.now(), v });
-        if (c.status === "review") c.status = "live";
-      }
-      if (b.status) {
-        const s = b.status as ClipStatus;
-        if (!["paused", "live"].includes(s)) throw new Error("Bad status");
-        c.status = s;
-        c.note = b.note ? String(b.note) : c.note;
-      }
-      return c;
-    });
-    return Response.json(clip);
-  } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 400 });
+
+  if (b.views !== undefined) {
+    const v = Math.floor(Number(b.views));
+    if (!(v >= 0) || v < clip.lastViews) return Response.json({ error: `Views can only go up (currently ${clip.lastViews}).` }, { status: 400 });
+    const first = clip.baselineViews === null;
+    await setClipViews(id, v, { baseline: first ? v : undefined, source: "reviewer", status: clip.status === "review" && !first ? "live" : undefined });
+    if (first) await setClipStatus(id, "live");
   }
+  if (b.status) {
+    if (!["paused", "live"].includes(b.status)) return Response.json({ error: "Bad status" }, { status: 400 });
+    await setClipStatus(id, b.status, b.note ? String(b.note).slice(0, 120) : null);
+  }
+  return Response.json(await getClip(id));
 }

@@ -71,16 +71,8 @@ export async function waitForPayment(url: string, paymentHash: string, timeoutMs
   }
 }
 
-export type NodeSummary = {
-  online: boolean;
-  pubkey: string;
-  version: string;
-  channels: number;
-  localCkb: number;
-  remoteCkb: number;
-  fundingTxs: string[];
-  error?: string;
-};
+export type { NodeSummary } from "./types";
+import type { NodeSummary } from "./types";
 
 export async function nodeSummary(url: string): Promise<NodeSummary> {
   try {

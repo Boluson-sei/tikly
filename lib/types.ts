@@ -1,39 +1,55 @@
 export type Platform = "youtube" | "tiktok" | "instagram" | "x";
 
+export type User = {
+  id: string;
+  kind: "google" | "ckb";
+  email: string | null;
+  name: string;
+  avatar: string | null;
+  ckbAddress: string | null;
+  handle: string | null;
+  payoutMode: "tikly" | "own";
+  payoutPubkey: string | null; // own Fiber node id when payoutMode = "own"
+  createdAt: number;
+};
+
 export type Campaign = {
   id: string;
+  ownerId: string | null;
   name: string;
   brand: string;
   category: string;
+  description: string;
   sourceUrl: string;
   thumbnail: string;
   platforms: Platform[];
-  ratePer1kUsd: number; // what the brand pays per 1,000 views
-  stepViews: number; // views per payout (100 by default)
+  ratePer1kUsd: number;
+  stepViews: number;
   budgetUsd: number;
   perClipCapUsd: number;
   hashtag: string;
   minSeconds: number;
   createdAt: number;
-  // proof that the budget exists: the brand's Fiber channel and its funding tx on CKB
-  fundingTx?: string;
-  channelId?: string;
+  fundingTx: string | null;
+  channelId: string | null;
 };
 
-export type ClipStatus = "live" | "capped" | "review" | "paused" | "budget_out";
+export type ClipStatus = "pending" | "live" | "capped" | "review" | "paused" | "budget_out";
 export type ViewSource = "youtube_api" | "youtube_page" | "reviewer";
 
 export type Clip = {
   id: string;
   campaignId: string;
-  clipper: string; // handle
-  payoutPubkey: string; // clipper's Fiber node id
+  userId: string | null;
+  clipper: string;
+  payoutPubkey: string;
+  payoutMode: "tikly" | "own";
   url: string;
   platform: Platform;
   videoId: string;
   title: string;
   thumbnail: string;
-  baselineViews: number; // views when submitted: only new views are paid
+  baselineViews: number | null; // null until the engine takes the first reading
   lastViews: number;
   paidSteps: number;
   earnedUsd: number;
@@ -42,13 +58,14 @@ export type Clip = {
   viewHistory: { t: number; v: number }[];
   createdAt: number;
   lastCheckedAt: number;
-  note?: string;
+  note: string | null;
 };
 
 export type Payout = {
   id: string;
   clipId: string;
   campaignId: string;
+  userId: string | null;
   clipper: string;
   fromViews: number;
   toViews: number;
@@ -59,14 +76,19 @@ export type Payout = {
   feeShannons: number;
   settleMs: number;
   createdAt: number;
+  error: string | null;
+};
+
+export type NodeSummary = {
+  online: boolean;
+  pubkey: string;
+  version: string;
+  channels: number;
+  localCkb: number;
+  remoteCkb: number;
+  fundingTxs: string[];
   error?: string;
 };
 
-export type Db = {
-  campaigns: Campaign[];
-  clips: Clip[];
-  payouts: Payout[];
-  ckbUsd: number;
-  ckbUsdAt: number;
-  engine: { lastTickAt: number; running: boolean; lastError?: string };
-};
+export type Nodes = { brand: NodeSummary; clipper: NodeSummary; at: number };
+export type EngineStatus = { lastTickAt: number; lastError?: string };
