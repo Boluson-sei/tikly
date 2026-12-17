@@ -43,7 +43,7 @@ export async function getState(): Promise<State> {
   return {
     ...db,
     campaignStats,
-    payouts: db.payouts.slice(-400),
+    payouts: db.payouts.slice(-3000),
     mode: replay ? "replay" : "live",
     now,
     nodes,
