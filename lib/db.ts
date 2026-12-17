@@ -20,13 +20,19 @@ const empty = (): Db => ({
 });
 
 export async function readDb(): Promise<Db> {
-  const file = isReplay() ? SNAPSHOT_FILE : DB_FILE;
+  if (isReplay()) {
+    // bundled at build time so the hosted (serverless) demo always has it
+    const snap = (await import("../data/snapshot.json")).default as unknown as Partial<Db>;
+    return { ...empty(), ...snap };
+  }
   try {
-    return { ...empty(), ...JSON.parse(await fs.readFile(file, "utf8")) };
+    return { ...empty(), ...JSON.parse(await fs.readFile(DB_FILE, "utf8")) };
   } catch {
     return empty();
   }
 }
+
+export const SNAPSHOT_PATH = SNAPSHOT_FILE;
 
 let chain: Promise<unknown> = Promise.resolve();
 const LOCK_DIR = path.join(DATA_DIR, ".lock");
