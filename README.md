@@ -1,77 +1,80 @@
 # Tikly — every 100 views, paid
 
-**Tikly pays clippers every 100 views, in seconds, in any country, over [Fiber Network](https://www.fiber.world/).**
+**Tikly is a clipping platform that pays clippers every 100 views, in seconds, in any country, over [Fiber Network](https://www.fiber.world/).**
 
-Brands and creators run clipping campaigns: they pay people to cut short clips of their content and post them on TikTok, YouTube Shorts, Instagram Reels and X, at a rate per 1,000 views. Today clippers wait for the campaign to end (or for weekly payout rounds), can't cash out at all in countries without Stripe, and sometimes find the budget pool already empty. Tikly turns the rate into a stream of tiny payments: at $2 per 1,000 views, the clipper receives **$0.20 for every 100 new views**, wallet to wallet, a few seconds after the views land.
+Live: **https://tikly-ten.vercel.app** · Built for *Show Me the Use Case: Fiber Network Product Hackathon* (Nervos Community Catalyst, Dec 2026).
 
-That only works because Fiber payments are instant and cost almost nothing. A card or PayPal payout of 20 cents is uneconomic; an on-chain payment per 100 views is too slow and too costly. On Fiber, each payout in our runs settled in **~0.3 s with a 0 fee** (direct channel).
+Brands and creators run clipping campaigns: they pay people to cut short clips of their content and post them on TikTok, YouTube Shorts, Instagram Reels and X, at a rate per 1,000 views. Today clippers wait for the campaign to end (or for payout rounds every ~10 days), can't cash out at all in countries without Stripe, and sometimes find the budget pool already empty. Tikly turns the rate into a stream of small payments: at $2 per 1,000 views the clipper receives **$0.20 for every 100 new views**, a few seconds after the views land.
 
-Built for *Show Me the Use Case: Fiber Network Product Hackathon* (Nervos Community Catalyst, Dec 2026).
+That only works because Fiber payments are instant and almost free. A 20-cent card or PayPal payout is uneconomic; an on-chain transaction every 100 views is too slow and costly. In our runs each Fiber payout settled in **~0.28 s with a 0 fee** (direct channel). The first live test alone made 921 payouts.
 
 ---
+
+## What you can do on the site
+
+- **Sign in** with Google or a CKB wallet (JoyID, UniSat, MetaMask, OKX… via CCC). Wallet sign-in signs a one-time message that the server verifies (`app/api/auth/ckb/route.ts`); no transaction is sent.
+- **Clippers**: pick a handle and payout wallet (`/settings`), browse campaigns, submit clip links, and watch their own earnings, clips and payouts update live (`/dashboard`).
+- **Brands**: launch a campaign in four steps (`/brand/new`), see paid views, spend, cost per 1K and every payout (`/brand/[id]`), enter verified TikTok/Instagram/X views and pause suspicious clips.
+- **Everyone**: marketplace with filters, campaign pages with budget proof, a leaderboard, and a live payout feed where each row expands to the Fiber payment ID and settle time.
 
 ## How it works
 
 ```
- Brand's Fiber node ──(payment channel, funded on CKB)──► Clipper's Fiber node
-        ▲                                                        │
-        │ keysend every 100 views                                │ live balance
-        │                                                        ▼
- Tikly payout engine ◄── view counts (YouTube / reviewer) ── Tikly web app
+                      Vercel (Next.js)            Neon Postgres
+ Clippers / brands ──► web app + API  ◄────────►  users, campaigns, clips, payouts
+                                                      ▲
+                                                      │
+ Brand's Fiber node ◄── payout engine ────────────────┘   (runs next to the Fiber nodes)
+        │   keysend every 100 views
+        ▼
+ Clipper's Fiber node (own node, or the Tikly Wallet node)
 ```
 
-1. **Brand locks the budget.** The brand pays from its own Fiber node. The channel's funding transaction on CKB is shown on every campaign as proof the money exists (`app/api/campaigns/route.ts:24`). Tikly never holds funds.
-2. **Clipper submits a clip** (TikTok / YouTube / Instagram / X link) and the Fiber node ID that should receive payouts. Only views after submission count (`app/api/clips/route.ts`, `baselineViews`).
-3. **The payout engine** (`scripts/engine.ts`) polls each clip's views, works out how many new 100-view steps it earned (`scripts/engine.ts:114`) and pays each step with a Fiber **keysend** from the brand node to the clipper node (`lib/fiber.ts:52`), then waits for `Success` via `get_payment`.
-4. Caps: per-clip cap and campaign budget stop payouts automatically; a brand can flag suspicious views and pause a clip.
-5. The clipper dashboard shows earnings ticking up, a live payout feed (each row expands to the payment ID and settle time) and the **live balance of the receiving Fiber node**.
+1. **Budget proof.** Every campaign is backed by a funded Fiber channel; its funding transaction on CKB is linked on the campaign page (`app/api/campaigns/route.ts`).
+2. **Views.** The engine reads YouTube view counts (YouTube Data API v3 if `YOUTUBE_API_KEY` is set, otherwise the public count). The first reading is the baseline: only new views are paid.
+3. **Payouts.** For each new 100-view step the engine sends a Fiber **keysend** from the brand node to the clip's payout node and waits for `Success` (`scripts/engine.ts`, `lib/fiber.ts`). Per-clip caps and campaign budgets stop payouts automatically.
+4. **Tikly never takes the brand's money**: the brand node pays the clipper's node directly.
 
-## What works today vs. what is mocked
+## What works today vs. what is not built yet
 
 | Part | Status |
 |---|---|
-| Fiber payments brand → clipper (keysend, 100-view steps) | **Real**, Fiber v0.10.1 nodes on CKB testnet (Pudge). Payment hashes in the feed. |
-| Budget proof | **Real**: funding tx of the brand's channel, linked to the CKB testnet explorer. |
-| YouTube Shorts view counts | **Real**: YouTube Data API v3 when `YOUTUBE_API_KEY` is set, otherwise the public watch-page count (`lib/views.ts`). |
-| TikTok / Instagram / X view counts | **Reviewer-entered**: their view APIs need the clipper's OAuth (TikTok Display API, Instagram Graph API) or paid access (X). The brand dashboard has a "verified views" input; payouts then run the same way. Official connectors are next on the roadmap. |
-| Clips in the demo campaign | Public YouTube Shorts used as **stand-in clips** (so views move during the demo); clipper handles are demo names. |
-| Clipper wallet | One demo Fiber node receives for all demo clippers. Any clipper can paste their own Fiber node ID instead. |
+| Fiber payouts every 100 views (keysend) | **Real**, fnn v0.10.1 nodes on CKB testnet. Payment IDs in every feed. |
+| Budget proof | **Real** funding tx of the brand's channel, linked to the CKB testnet explorer. |
+| Google and CKB-wallet sign-in, per-user dashboards | **Real**. |
+| YouTube view counts | **Real**, read automatically. |
+| TikTok / Instagram / X view counts | **Reviewer-entered** by the campaign owner from the platform's count. Their APIs need the clipper's OAuth (TikTok Display API, Instagram Graph API) or paid access (X); official connectors are next. |
+| Campaign funding wallet | On testnet, campaigns are funded from Tikly's brand Fiber node. Connecting a brand's own node/wallet is next. |
+| Tikly Wallet | Payouts for clippers without a node land on Tikly's Fiber node and are credited per account. Withdrawal to the clipper's own node is not built yet; clippers can already choose "my own Fiber node" for self-custody. |
+| Demo data | "Tikly Studio (testnet demo)" campaigns and the demo clippers (ada_clips, kofi_cuts, mira.edits, jay_shorts) use public YouTube Shorts as stand-in clips so views move and payouts flow. |
+| Uptime | The Fiber nodes and payout engine run on our machine; if it is offline the site shows "payouts paused" and catches up when it returns. |
 | USD amounts | Converted at the live CKB/USD mainnet price (CoinGecko). Testnet CKB has no value. |
-| Accounts / login | Not built: the clipper's handle and payout node are kept in the browser. |
-| Hosted demo | Read-only **recording of a real local run** (`data/snapshot.json`): real payouts, real payment IDs, real funding tx. Creating campaigns and clips needs the local setup below because payouts are sent by the brand's own Fiber node. |
 
-## Run it locally
-
-Requirements: Node 20+, two Fiber nodes (fnn v0.10.1) on testnet with a channel between them.
+## Run it
 
 ```bash
 npm install
-cp .env.example .env.local   # optional: YOUTUBE_API_KEY, node RPC URLs
-npm run dev                  # web app on :3000
-npm run engine               # payout engine (polls every 20 s by default)
+# .env.local: DATABASE_URL (Postgres/Neon), AUTH_SECRET, GOOGLE_CLIENT_ID/SECRET (optional), FIBER_BRAND_RPC, FIBER_CLIPPER_RPC
+npm run dev       # web app
+npm run engine    # payout engine, next to the Fiber nodes
 ```
 
-Fiber setup we used (Windows, fnn v0.10.1 from the official release):
-- two nodes, `brand` (RPC 127.0.0.1:8227, P2P 8228) and `clipper` (RPC 127.0.0.1:8237, P2P 8238), config copied from `config/testnet/config.yml`;
-- both funded from the [Pudge faucet](https://faucet.nervos.org/);
-- `connect_peer` brand → clipper, then `open_channel` with 100,000 CKB (clipper auto-accepts).
+Fiber setup we used (Windows, fnn v0.10.1 from the official release): two nodes, `brand` (RPC 127.0.0.1:8227) and `clipper` (RPC 127.0.0.1:8237) with the testnet config, funded from the [Pudge faucet](https://faucet.nervos.org/), `connect_peer` then `open_channel` brand → clipper (100k CKB channels; the clipper auto-accepts).
 
-Env vars: `FIBER_BRAND_RPC`, `FIBER_CLIPPER_RPC`, `YOUTUBE_API_KEY`, `POLL_MS`, `MAX_STEPS_PER_TICK`, `TIKLY_MODE=replay` (hosted recording).
-
-`npm run snapshot` saves the current live state to `data/snapshot.json` for the hosted demo.
+`scripts/seed-demo.ts` creates the demo campaigns; `scripts/import-json.ts` imported the first live test run.
 
 ## Code map
 
-- `scripts/engine.ts` — payout engine (views → 100-view steps → Fiber keysend)
-- `lib/fiber.ts` — Fiber JSON-RPC client (`send_payment`, `get_payment`, `list_channels`, `node_info`)
-- `lib/views.ts` — view readers; `lib/platforms.ts` — link parsing for the 4 platforms
-- `app/api/*` — campaigns, clips, reviewer actions, live state
-- `app/*` — landing (from the Google Stitch design), marketplace, campaign page, clipper dashboard, brand dashboard
+- `scripts/engine.ts` — payout engine (views → 100-view steps → Fiber keysend; publishes node balances)
+- `lib/fiber.ts` — Fiber JSON-RPC client (`send_payment` keysend, `get_payment`, `list_channels`, `node_info`)
+- `lib/db.ts`, `lib/stats.ts` — Postgres schema and queries; `lib/auth.ts` — sessions
+- `app/api/*` — auth (Google, CKB wallet), me, campaigns, clips, live state
+- `app/*` — landing, campaigns, campaign page, dashboard, settings, brand pages, leaderboard, how-it-works
 
 ## Roadmap
 
-1. Clipper onboarding without running a node: hosted LSP wallet or `@nervosnetwork/fiber-js` in the browser.
-2. Official view connectors: TikTok Display API, Instagram Graph API, X API, YouTube Analytics (OAuth, owner-verified views).
-3. Stablecoin campaigns (RUSD over Fiber) so amounts stay in dollars.
-4. Fraud scoring on view curves; multi-hop routing through public Fiber nodes so brand and clipper need no direct channel.
+1. Clipper wallets without running a node (hosted LSP or `@nervosnetwork/fiber-js` in the browser) and withdrawals from the Tikly Wallet.
+2. Official view connectors for TikTok, Instagram, X and YouTube Analytics (owner-verified views).
+3. Brands fund from their own Fiber node or wallet; stablecoin (RUSD) campaigns.
+4. Fraud scoring on view curves; multi-hop routing through public Fiber nodes.
 5. Revenue: 5% fee on payouts (current clipping marketplaces take ~10%).

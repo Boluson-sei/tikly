@@ -37,7 +37,7 @@ export function CampaignCard({ c, st }: { c: Campaign; st?: { spentUsd: number; 
               {usd((c.ratePer1kUsd * c.stepViews) / 1000)} paid every {c.stepViews} views
             </p>
           </div>
-          <span className="text-xs text-on-surface-variant tabular">{num(st?.clippers ?? 0)} clippers</span>
+          <span className="text-xs text-on-surface-variant tabular">{num(st?.clippers ?? 0)} {st?.clippers === 1 ? "clipper" : "clippers"}</span>
         </div>
         <div>
           <div className="flex justify-between text-xs mb-1.5 tabular text-on-surface-variant">

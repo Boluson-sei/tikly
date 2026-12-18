@@ -77,7 +77,7 @@ import type { NodeSummary } from "./types";
 export async function nodeSummary(url: string): Promise<NodeSummary> {
   try {
     const [info, channels] = await Promise.all([nodeInfo(url), listChannels(url)]);
-    const ready = channels.filter((c) => c.state.state_name === "ChannelReady");
+    const ready = channels.filter((c) => c.state.state_name === "ChannelReady").sort((a, b) => (fromHex(b.local_balance) > fromHex(a.local_balance) ? 1 : -1));
     const local = ready.reduce((a, c) => a + fromHex(c.local_balance), 0n);
     const remote = ready.reduce((a, c) => a + fromHex(c.remote_balance), 0n);
     return {
