@@ -83,7 +83,7 @@ export default function Landing() {
               </div>
             ))}
           </div>
-          <div className="absolute left-0 md:left-4 bottom-8 card !bg-surface-container/95 p-3 shadow-xl animate-float">
+          <div className="hidden xl:block absolute left-0 bottom-8 card !bg-surface-container/95 p-3 shadow-xl animate-float">
             <p className="label !mb-0">Standard rate</p>
             <p className="font-display font-bold tabular">$2.00 / 1K views</p>
             <p className="text-xs text-money font-semibold tabular">= $0.20 every 100 views</p>
