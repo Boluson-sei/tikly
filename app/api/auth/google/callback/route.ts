@@ -2,10 +2,14 @@ import { cookies } from "next/headers";
 import { setSession, verify } from "@/lib/auth";
 import { upsertGoogleUser } from "@/lib/db";
 
+const env = (k: string) => (process.env[k] || "").trim();
+
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const origin = u.origin;
-  const fail = (e: string) => Response.redirect(`${origin}/signin?error=${e}`, 302);
+  const fail = (e: string, detail?: string) =>
+    Response.redirect(`${origin}/signin?error=${e}${detail ? `&detail=${encodeURIComponent(detail)}` : ""}`, 302);
+  if (u.searchParams.get("error")) return fail("google_denied", u.searchParams.get("error")!);
   const code = u.searchParams.get("code");
   const state = u.searchParams.get("state");
   const jar = await cookies();
@@ -18,13 +22,16 @@ export async function GET(req: Request) {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      client_id: env("GOOGLE_CLIENT_ID"),
+      client_secret: env("GOOGLE_CLIENT_SECRET"),
       redirect_uri: `${origin}/api/auth/google/callback`,
       grant_type: "authorization_code",
     }),
   }).then((r) => r.json());
-  if (!tok.access_token) return fail("google_token");
+  if (!tok.access_token) {
+    console.error("google token exchange failed", tok.error, tok.error_description, "redirect_uri", `${origin}/api/auth/google/callback`);
+    return fail("google_token", tok.error);
+  }
 
   const info = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
   if (!info.sub || !info.email) return fail("google_profile");

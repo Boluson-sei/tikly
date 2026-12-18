@@ -16,6 +16,7 @@ const errors: Record<string, string> = {
   google_state: "Google sign-in expired. Please try again.",
   google_token: "Google didn't accept the sign-in. Please try again.",
   google_profile: "Couldn't read your Google profile.",
+  google_denied: "Google sign-in was cancelled.",
 };
 
 export default function SignIn() {
@@ -52,7 +53,7 @@ export default function SignIn() {
           <span className="h-px flex-1 bg-outline-variant" /> or <span className="h-px flex-1 bg-outline-variant" />
         </div>
         <CkbWalletButton onDone={done} />
-        {err && <p className="text-sm text-error text-center">{errors[err] ?? "Sign-in failed. Please try again."}</p>}
+        {err && <p className="text-sm text-error text-center">{errors[err] ?? "Sign-in failed. Please try again."}{q.get("detail") ? ` (Google: ${q.get("detail")})` : ""}</p>}
       </div>
       <p className="text-xs text-on-surface-variant text-center">
         New here? Signing in creates your account. You&apos;ll pick a clipper handle and where your payouts go next.

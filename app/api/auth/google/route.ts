@@ -3,7 +3,7 @@ import { sign } from "@/lib/auth";
 
 // Starts "Sign in with Google" (OAuth 2.0 authorization code flow).
 export async function GET(req: Request) {
-  const id = process.env.GOOGLE_CLIENT_ID;
+  const id = (process.env.GOOGLE_CLIENT_ID || "").trim();
   const origin = new URL(req.url).origin;
   if (!id) return Response.redirect(`${origin}/signin?error=google_not_configured`, 302);
   const state = crypto.randomUUID();
