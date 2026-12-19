@@ -228,7 +228,8 @@ export function PayoutFeed({ payouts, limit = 12, title = "Live payouts", showCl
 // Shown only when payouts can't run (Fiber nodes or payout engine down).
 export function StatusBanner() {
   const { state } = useLive();
-  const now = useNow();
+  // Server clock, not the visitor's: a device with a skewed clock must not see a false "paused" banner.
+  const now = state?.now;
   if (!state || !now) return null;
   const nodesOk = state.nodes && state.nodes.brand.online && now - state.nodes.at < 3 * 60_000;
   const engineOk = state.engine && now - state.engine.lastTickAt < 3 * 60_000;
